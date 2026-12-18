@@ -37,8 +37,12 @@ public sealed class AppSettings
     /// <summary>Codex 세션 로그 폴더. 비우면 기본 위치를 자동 탐지한다.</summary>
     public string CodexSessionsPath { get; set; } = "";
 
+    /// <summary>Gemini CLI 자격증명 파일 경로. 비우면 기본 위치를 자동 탐지한다.</summary>
+    public string GeminiCredentialsPath { get; set; } = "";
+
     public bool ClaudeEnabled { get; set; } = true;
     public bool CodexEnabled { get; set; } = true;
+    public bool GeminiEnabled { get; set; } = true;
 
     /// <summary>자동 새로고침 주기(초).</summary>
     public int RefreshIntervalSeconds { get; set; } = 600;
@@ -57,6 +61,12 @@ public sealed class AppSettings
     /// 대가: CLI가 같은 순간 갱신하면 한쪽 로그인이 풀릴 수 있다.
     /// </summary>
     public bool CodexAutoRefreshLogin { get; set; } = true;
+
+    /// <summary>
+    /// Gemini CLI 로그인(oauth_creds.json)이 만료됐으면 앱이 대신 갱신해 다시 쓴다.
+    /// 끄면 파일을 읽기 전용으로 유지한다.
+    /// </summary>
+    public bool GeminiAutoRefreshLogin { get; set; } = true;
     /// <summary>Claude 초기화권 사용 버튼만 끈다. 목록은 계속 표시한다.</summary>
     public bool ClaudeResetActionsEnabled { get; set; } = true;
 
@@ -154,14 +164,19 @@ public sealed class AppSettings
     /// <summary>Codex 진행률 바 색. #RRGGBB.</summary>
     public string CodexColor { get; set; } = DefaultCodexColor;
 
+    /// <summary>Gemini 진행률 바 색. #RRGGBB.</summary>
+    public string GeminiColor { get; set; } = DefaultGeminiColor;
+
     public const string DefaultClaudeColor = "#F7A32D"; // 주황
     public const string DefaultCodexColor = "#58A6FF";  // 파랑
+    public const string DefaultGeminiColor = "#34A853"; // 초록
 
     /// <summary>공급자 이름으로 색을 찾는다. 모르는 이름이면 회색.</summary>
     public string ColorFor(string provider) => provider switch
     {
         "Claude" => ClaudeColor,
         "Codex" => CodexColor,
+        "Gemini" => GeminiColor,
         _ => "#8B8B8B",
     };
 
@@ -175,11 +190,18 @@ public sealed class AppSettings
     public string EffectiveCodexPath =>
         !string.IsNullOrWhiteSpace(CodexSessionsPath) ? CodexSessionsPath : DefaultCodexPath;
 
+    [JsonIgnore]
+    public string EffectiveGeminiPath =>
+        !string.IsNullOrWhiteSpace(GeminiCredentialsPath) ? GeminiCredentialsPath : DefaultGeminiPath;
+
     public static string DefaultClaudePath =>
         Path.Combine(Home, ".claude", ".credentials.json");
 
     public static string DefaultCodexPath =>
         Path.Combine(Home, ".codex", "sessions");
+
+    public static string DefaultGeminiPath =>
+        Path.Combine(Home, ".gemini", "oauth_creds.json");
 
     /// <summary>자동 업데이트 런처의 표준 설치 위치.</summary>
     public static string LauncherPath => Path.Combine(
@@ -212,13 +234,15 @@ public sealed class AppSettings
     {
         ClaudeEnabled = File.Exists(EffectiveClaudePath);
         CodexEnabled = Directory.Exists(EffectiveCodexPath);
+        GeminiEnabled = File.Exists(EffectiveGeminiPath);
 
-        // 둘 다 없으면 사용자가 나중에 켤 수 있도록 그대로 둔다.
+        // 아무것도 없으면 사용자가 나중에 켤 수 있도록 그대로 둔다.
         // 하나라도 켜졌으면 그 상태가 맞다.
-        if (!ClaudeEnabled && !CodexEnabled)
+        if (!ClaudeEnabled && !CodexEnabled && !GeminiEnabled)
         {
             ClaudeEnabled = true;
             CodexEnabled = true;
+            GeminiEnabled = true;
         }
     }
 
@@ -231,6 +255,7 @@ public sealed class AppSettings
 
         ClaudeCredentialsPath = fresh.ClaudeCredentialsPath;
         CodexSessionsPath = fresh.CodexSessionsPath;
+        GeminiCredentialsPath = fresh.GeminiCredentialsPath;
         RefreshIntervalSeconds = fresh.RefreshIntervalSeconds;
         StartWithWindows = fresh.StartWithWindows;
         ClaudePrimeFiveHour = fresh.ClaudePrimeFiveHour;
@@ -238,6 +263,7 @@ public sealed class AppSettings
         CodexPrimeFiveHour = fresh.CodexPrimeFiveHour;
         CodexPrimeWeekly = fresh.CodexPrimeWeekly;
         CodexAutoRefreshLogin = fresh.CodexAutoRefreshLogin;
+        GeminiAutoRefreshLogin = fresh.GeminiAutoRefreshLogin;
         ClaudeResetActionsEnabled = fresh.ClaudeResetActionsEnabled;
         ShowResetCredits = fresh.ShowResetCredits;
         ShowResetCreditDate = fresh.ShowResetCreditDate;
@@ -274,6 +300,7 @@ public sealed class AppSettings
         DisplayMode = fresh.DisplayMode;
         ClaudeColor = fresh.ClaudeColor;
         CodexColor = fresh.CodexColor;
+        GeminiColor = fresh.GeminiColor;
 
         // 언어는 시스템 언어로 되돌린다.
         Language = Strings.DetectSystemLanguage();

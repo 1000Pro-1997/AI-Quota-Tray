@@ -456,7 +456,7 @@ public partial class FlyoutWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = (Brush)Resources["SubtleBrush"],
             });
-            if (u.NeedsLogin) panel.Children.Add(BuildLoginButton());
+            if (u.NeedsLogin && u.Provider == "Claude") panel.Children.Add(BuildLoginButton());
             return panel;
         }
 

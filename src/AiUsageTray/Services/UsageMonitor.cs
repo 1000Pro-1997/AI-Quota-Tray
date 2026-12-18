@@ -41,6 +41,7 @@ public sealed class UsageMonitor : IDisposable
 
     private ClaudeProvider? _claude;
     private CodexProvider? _codex;
+    private GeminiProvider? _gemini;
 
     /// <summary>새 결과가 준비되면 발생. UI 스레드가 아닌 곳에서 호출될 수 있다.</summary>
     public event Action<IReadOnlyList<ProviderUsage>>? Updated;
@@ -65,6 +66,7 @@ public sealed class UsageMonitor : IDisposable
         EnsureLocalBaseline("Claude", _settings.ClaudeEnabled,
             WindowKind.Session, WindowKind.Weekly);
         EnsureLocalBaseline("Codex", _settings.CodexEnabled, WindowKind.Weekly);
+        EnsureLocalBaseline("Gemini", _settings.GeminiEnabled, WindowKind.Other);
 
         // 불러온 값을 곧바로 화면용으로도 쓴다. Claude는 조회에 네트워크 왕복이
         // 필요해 첫 결과까지 수 초가 걸리는데, 그동안 위젯바와 트레이가 비어 있으면
@@ -306,12 +308,13 @@ public sealed class UsageMonitor : IDisposable
     {
         var shown = new List<ProviderUsage>();
 
-        foreach (string name in new[] { "Claude", "Codex" })
+        foreach (string name in new[] { "Claude", "Codex", "Gemini" })
         {
             bool enabled = name switch
             {
                 "Claude" => _settings.ClaudeEnabled,
                 "Codex" => _settings.CodexEnabled,
+                "Gemini" => _settings.GeminiEnabled,
                 _ => true,
             };
 
@@ -412,10 +415,12 @@ public sealed class UsageMonitor : IDisposable
     {
         _claude ??= new ClaudeProvider(_http, () => _settings.EffectiveClaudePath);
         _codex ??= new CodexProvider(_http, () => _settings.EffectiveCodexPath, () => _settings.CodexAutoRefreshLogin);
+        _gemini ??= new GeminiProvider(_http, () => _settings.EffectiveGeminiPath, () => _settings.GeminiAutoRefreshLogin);
 
         var list = new List<IUsageProvider>();
         if (_settings.ClaudeEnabled) list.Add(_claude);
         if (_settings.CodexEnabled) list.Add(_codex);
+        if (_settings.GeminiEnabled) list.Add(_gemini);
         return list;
     }
 

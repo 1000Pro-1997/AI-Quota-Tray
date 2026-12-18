@@ -900,6 +900,54 @@
                         </Grid>
                       </StackPanel>
                     </Border>
+
+                    <Grid Margin="0,7,0,7">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,96,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Border x:Name="GeminiDot" Width="9" Height="9" CornerRadius="4.5"
+                                        VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="Gemini" Style="{StaticResource RowTitle}"/>
+                            </StackPanel>
+                            <TextBlock x:Name="GeminiStatus" Style="{StaticResource RowHint}"
+                                       Margin="16,3,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <ToggleButton x:Name="GeminiDetailsToggle"
+                                          Style="{StaticResource ModelDisclosureButton}"
+                                          Margin="0,0,12,0"
+                                          Checked="OnDetailsToggle" Unchecked="OnDetailsToggle"/>
+                            <Button x:Name="GeminiSwatch" Style="{StaticResource Swatch}"
+                                    Margin="0,0,10,0" Click="OnPickGeminiColor"/>
+                            <CheckBox x:Name="GeminiEnabled" Style="{StaticResource Switch}"
+                                      Checked="OnSettingChanged" Unchecked="OnSettingChanged"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border x:Name="GeminiDetailsPanel" Style="{StaticResource ChildSettings}"
+                            Visibility="Collapsed">
+                      <StackPanel>
+                        <Grid Height="25">
+                            <TextBlock x:Name="LblGeminiAutoRefresh" Style="{StaticResource ChildSettingText}"
+                                       Margin="0,0,42,0"/>
+                            <CheckBox x:Name="GeminiAutoRefresh" Style="{StaticResource CompactSwitch}"
+                                      Checked="OnSettingChanged" Unchecked="OnSettingChanged"/>
+                        </Grid>
+                        <TextBlock x:Name="LblGeminiCred" Style="{StaticResource ChildSettingText}"
+                                   Margin="0,0,0,5"/>
+                        <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="GeminiPath" Style="{StaticResource PathBox}"
+                                     FontSize="10.5" LostFocus="OnPathChanged"/>
+                            <Button x:Name="BrowseGemini" Grid.Column="1"
+                                    Style="{StaticResource GhostButton}" Padding="10,5"
+                                    Margin="6,0,0,0" Click="OnBrowseGemini"/>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
                     <!-- 두 공급자의 초기화권 표시를 함께 제어한다. -->
                     <Border Style="{StaticResource RowDivider}" Margin="0,3,0,7"/>
                     <Grid Height="25">

@@ -31,6 +31,7 @@ public partial class SettingsWindow : Window
     /// <summary>색상 선택 대화상자에서 고른 값을 저장 전까지 들고 있는다.</summary>
     private string _claudeColor = AppSettings.DefaultClaudeColor;
     private string _codexColor = AppSettings.DefaultCodexColor;
+    private string _geminiColor = AppSettings.DefaultGeminiColor;
 
     /// <summary>고를 수 있는 새로고침 주기(초). 0은 자동 갱신 없음.</summary>
     private static readonly int[] Intervals = { 60, 300, 600, 1800, 0 };
@@ -113,10 +114,12 @@ public partial class SettingsWindow : Window
 
         ClaudeEnabled.IsChecked = _settings.ClaudeEnabled;
         CodexEnabled.IsChecked = _settings.CodexEnabled;
+        GeminiEnabled.IsChecked = _settings.GeminiEnabled;
 
         // 비어 있으면 자동 탐지된 기본 경로를 보여준다. 사용자가 무엇을 읽는지 알 수 있게.
         ClaudePath.Text = _settings.EffectiveClaudePath;
         CodexPath.Text = _settings.EffectiveCodexPath;
+        GeminiPath.Text = _settings.EffectiveGeminiPath;
 
         StartWithWindows.IsChecked = _settings.StartWithWindows;
         ClaudePrimeFive.IsChecked = _settings.ClaudePrimeFiveHour;
@@ -125,6 +128,7 @@ public partial class SettingsWindow : Window
         CodexPrimeFive.IsChecked = _settings.CodexPrimeFiveHour;
         CodexPrimeWeekly.IsChecked = _settings.CodexPrimeWeekly;
         CodexAutoRefresh.IsChecked = _settings.CodexAutoRefreshLogin;
+        GeminiAutoRefresh.IsChecked = _settings.GeminiAutoRefreshLogin;
         ShowResetCredits.IsChecked = _settings.ShowResetCredits;
         ShowResetCreditDate.IsChecked = _settings.ShowResetCreditDate;
         ShowResetCreditTimeLeft.IsChecked = _settings.ShowResetCreditTimeLeft;
@@ -175,6 +179,7 @@ public partial class SettingsWindow : Window
 
         _claudeColor = _settings.ClaudeColor;
         _codexColor = _settings.CodexColor;
+        _geminiColor = _settings.GeminiColor;
         UpdateSwatches();
 
         VersionText.Text = AppInfo.Version;
@@ -674,10 +679,13 @@ public partial class SettingsWindow : Window
 
         ClaudeDetailsToggle.Content = Strings.Get("settings.details");
         CodexDetailsToggle.Content = Strings.Get("settings.details");
+        GeminiDetailsToggle.Content = Strings.Get("settings.details");
         LblClaudeCred.Text = Strings.Get("settings.claudeCredential");
         LblCodexFolder.Text = Strings.Get("settings.codexFolder");
+        LblGeminiCred.Text = Strings.Get("settings.geminiCredential");
         BrowseClaude.Content = Strings.Get("settings.browse");
         BrowseCodex.Content = Strings.Get("settings.browse");
+        BrowseGemini.Content = Strings.Get("settings.browse");
 
         LblLanguage.Text = Strings.Get("settings.language");
         LblLanguageHint.Text = Strings.Get("settings.languageHint");
@@ -731,6 +739,7 @@ public partial class SettingsWindow : Window
         LblCodexPrimeFive.Text = PrimerLabel("settings.primeFive", "settings.codexPrimeFiveHint");
         LblCodexPrimeWeekly.Text = PrimerLabel("settings.primeWeekly", "settings.codexPrimeWeeklyHint");
         LblCodexAutoRefresh.Text = PrimerLabel("settings.codexAutoRefresh", "settings.codexAutoRefreshHint");
+        LblGeminiAutoRefresh.Text = PrimerLabel("settings.geminiAutoRefresh", "settings.geminiAutoRefreshHint");
         LblShowResetCredits.Text = Strings.Get("settings.showResetCredits");
         LblShowResetCreditDate.Text = Strings.Get("settings.showResetCreditDate");
         LblShowResetCreditTimeLeft.Text = Strings.Get("settings.showResetCreditTimeLeft");
@@ -860,6 +869,9 @@ public partial class SettingsWindow : Window
         else if (sender == CodexDetailsToggle)
             CodexDetailsPanel.Visibility = CodexDetailsToggle.IsChecked == true
                 ? Visibility.Visible : Visibility.Collapsed;
+        else if (sender == GeminiDetailsToggle)
+            GeminiDetailsPanel.Visibility = GeminiDetailsToggle.IsChecked == true
+                ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>경로가 실제로 존재하는지 즉시 알려준다. 저장 전에 확인할 수 있게.</summary>
@@ -887,6 +899,13 @@ public partial class SettingsWindow : Window
 
         CodexStatus.Text = codexOk ? extra : Strings.Get("settings.codexMissing");
         CodexDot.Background = StatusDot(codexOk);
+
+        bool geminiFile = File.Exists(GeminiPath.Text);
+        bool geminiOk = geminiFile && GeminiProvider.HasToken(GeminiPath.Text);
+        GeminiStatus.Text = Strings.Get(geminiOk ? "settings.geminiFound"
+            : geminiFile ? "settings.geminiSignedOut"
+            : "settings.geminiMissing");
+        GeminiDot.Background = StatusDot(geminiOk);
     }
 
     /// <summary>준비됨이면 초록, 아니면 회색.</summary>
@@ -914,12 +933,15 @@ public partial class SettingsWindow : Window
 
         _settings.ClaudeEnabled = ClaudeEnabled.IsChecked == true;
         _settings.CodexEnabled = CodexEnabled.IsChecked == true;
+        _settings.GeminiEnabled = GeminiEnabled.IsChecked == true;
 
         // 기본 경로와 같으면 빈 값으로 둔다. 나중에 기본이 바뀌어도 따라간다.
         _settings.ClaudeCredentialsPath =
             PathEquals(ClaudePath.Text, AppSettings.DefaultClaudePath) ? "" : ClaudePath.Text.Trim();
         _settings.CodexSessionsPath =
             PathEquals(CodexPath.Text, AppSettings.DefaultCodexPath) ? "" : CodexPath.Text.Trim();
+        _settings.GeminiCredentialsPath =
+            PathEquals(GeminiPath.Text, AppSettings.DefaultGeminiPath) ? "" : GeminiPath.Text.Trim();
 
         _settings.RefreshIntervalSeconds = SelectedInterval();
 
@@ -933,6 +955,7 @@ public partial class SettingsWindow : Window
 
         _settings.ClaudeColor = _claudeColor;
         _settings.CodexColor = _codexColor;
+        _settings.GeminiColor = _geminiColor;
 
         bool autoStart = StartWithWindows.IsChecked == true;
         _settings.StartWithWindows = autoStart;
@@ -942,6 +965,7 @@ public partial class SettingsWindow : Window
         _settings.CodexPrimeFiveHour = CodexPrimeFive.IsChecked == true;
         _settings.CodexPrimeWeekly = CodexPrimeWeekly.IsChecked == true;
         _settings.CodexAutoRefreshLogin = CodexAutoRefresh.IsChecked == true;
+        _settings.GeminiAutoRefreshLogin = GeminiAutoRefresh.IsChecked == true;
         _settings.ShowResetCredits = ShowResetCredits.IsChecked == true;
         _settings.ShowResetCreditDate = ShowResetCreditDate.IsChecked == true;
         _settings.ShowResetCreditTimeLeft = ShowResetCreditTimeLeft.IsChecked == true;
@@ -1035,8 +1059,10 @@ public partial class SettingsWindow : Window
 
         ClaudeEnabled.IsChecked = _settings.ClaudeEnabled;
         CodexEnabled.IsChecked = _settings.CodexEnabled;
+        GeminiEnabled.IsChecked = _settings.GeminiEnabled;
         ClaudePath.Text = _settings.EffectiveClaudePath;
         CodexPath.Text = _settings.EffectiveCodexPath;
+        GeminiPath.Text = _settings.EffectiveGeminiPath;
         StartWithWindows.IsChecked = _settings.StartWithWindows;
         ClaudePrimeFive.IsChecked = _settings.ClaudePrimeFiveHour;
         ClaudePrimeWeekly.IsChecked = _settings.ClaudePrimeWeekly;
@@ -1044,6 +1070,7 @@ public partial class SettingsWindow : Window
         ClaudeResetActions.IsChecked = _settings.ClaudeResetActionsEnabled;
         CodexPrimeWeekly.IsChecked = _settings.CodexPrimeWeekly;
         CodexAutoRefresh.IsChecked = _settings.CodexAutoRefreshLogin;
+        GeminiAutoRefresh.IsChecked = _settings.GeminiAutoRefreshLogin;
         ShowResetCredits.IsChecked = _settings.ShowResetCredits;
         ShowResetCreditDate.IsChecked = _settings.ShowResetCreditDate;
         ShowResetCreditTimeLeft.IsChecked = _settings.ShowResetCreditTimeLeft;
@@ -1079,6 +1106,7 @@ public partial class SettingsWindow : Window
 
         _claudeColor = _settings.ClaudeColor;
         _codexColor = _settings.CodexColor;
+        _geminiColor = _settings.GeminiColor;
         UpdateSwatches();
 
         int idx = Array.FindIndex(Strings.Languages,
@@ -1116,6 +1144,17 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void OnPickGeminiColor(object sender, RoutedEventArgs e)
+    {
+        if (PickColor(GeminiSwatch, "Gemini", _geminiColor,
+                      AppSettings.DefaultGeminiColor) is { } picked)
+        {
+            _geminiColor = picked;
+            UpdateSwatches();
+            ApplyNow();
+        }
+    }
+
     /// <summary>견본 아래에 팔레트를 띄운다. 고르지 않고 닫으면 null.</summary>
     private string? PickColor(FrameworkElement anchor, string toolName,
                               string current, string fallback)
@@ -1137,6 +1176,7 @@ public partial class SettingsWindow : Window
     {
         ClaudeSwatch.Background = ToBrush(_claudeColor);
         CodexSwatch.Background = ToBrush(_codexColor);
+        GeminiSwatch.Background = ToBrush(_geminiColor);
     }
 
     private static System.Windows.Media.Brush ToBrush(string hex)
@@ -1197,6 +1237,23 @@ public partial class SettingsWindow : Window
         {
             CodexPath.Text = dlg.FolderName;
             UpdatePathStatus();
+        }
+    }
+
+    private void OnBrowseGemini(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = Strings.Get("dialog.pickGemini"),
+            Filter = Strings.Get("dialog.credentialFilter"),
+            InitialDirectory = SafeDirectory(GeminiPath.Text),
+        };
+
+        if (dlg.ShowDialog(this) == true)
+        {
+            GeminiPath.Text = dlg.FileName;
+            UpdatePathStatus();
+            ApplyNow();
         }
     }
 
