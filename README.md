@@ -1,6 +1,6 @@
 # AI Quota Tray
 
-See how much of your Claude Code and Codex quota is left — right from the Windows tray.
+See how much of your Claude Code, Codex, and Gemini quota is left — right from the Windows tray.
 
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011-0078D4)
@@ -69,10 +69,11 @@ exclusion, then download and run `AI-Quota-Tray.exe` again.
 |---|---|
 | **Claude** | 5-hour session limit, weekly limit, model-specific weekly limits (e.g. `Weekly Fable`), and when each resets |
 | **Codex** | 5-hour and weekly limits, reset times, and plan |
+| **Gemini** | 5-hour session and weekly limits (via `agy` CLI), or per-model quota buckets (via OAuth fallback), and when each resets |
 
 Numbers default to what is **left** (`18% left`). Switch to what was **used**
 (`82% used`) in Settings. Bar colors tell the tools apart — orange for Claude,
-blue for Codex, both changeable.
+blue for Codex, green for Gemini, all changeable.
 
 If your account has **usage-limit resets**, the Claude card lists the available
 Full, session, weekly, or Fable resets with their expiry and time left. Click
@@ -99,8 +100,9 @@ colors (all shown by default).
 |---|---|---|
 | Claude | Reads the OAuth token from `~/.claude/.credentials.json` (or omp's Claude sign-in if that one has expired), then calls the official usage endpoint | Yes |
 | Codex | Calls the same usage endpoint the ChatGPT web page uses, signed in with your Codex token. Falls back to `rate_limits` recorded in `~/.codex/sessions/**/*.jsonl` if the server cannot be reached | Yes |
+| Gemini | Runs `agy usage --json` for 5-hour and weekly limits. Falls back to reading `~/.gemini/oauth_creds.json` and calling Google's Code Assist quota endpoint if `agy` is not installed | Yes |
 
-**No API key needed.** If you are signed in to either CLI, the app finds it.
+**No API key needed.** If you are signed in to any supported CLI, the app finds it.
 
 Because Codex numbers come from the server, usage from the web, other PCs, or a
 Mac is included — not just what this PC ran. If a session-log entry is older than
@@ -148,6 +150,13 @@ For Codex the app picks a token in this order:
    moment, one side may be signed out. Turn the option off to keep the file
    read-only.
 
+For Gemini, the app runs `agy usage --json` first — `agy` manages its own sign-in
+and token refresh, and the lookup consumes zero tokens. If `agy` is not installed,
+the app falls back to `~/.gemini/oauth_creds.json`. With **Renew expired Gemini
+sign-in** enabled (Settings → Tools → Gemini details, on by default), expired
+OAuth access tokens are refreshed atomically after re-checking that the CLI did
+not renew first; turn the option off to keep the file read-only.
+
 If Claude Code is signed out, the flyout offers **Sign in**. The app starts
 `claude auth login` in the background and opens that attempt's authorization URL
 in your default browser. If the browser displays a code, reopen the flyout and
@@ -166,9 +175,10 @@ Usage before trying again. The app never automatically retries a redemption.
   only for usage entries (`token_count`).
 - Nothing is collected or sent anywhere. Requests go only to each service's own
   official endpoint.
-- Tokens are never sent anywhere but the service that issued them. The only file
-  the app writes a token to is `~/.codex/auth.json`, and only when **Renew expired
-  Codex sign-in** is on.
+- Tokens are never sent anywhere but the service that issued them. The only files
+  the app may write a token to are `~/.codex/auth.json` (when **Renew expired
+  Codex sign-in** is on) and `~/.gemini/oauth_creds.json` (when **Renew expired
+  Gemini sign-in** is on in OAuth fallback mode).
 - The only things stored are your settings and the last known numbers, kept in
   `%APPDATA%\AiQuotaTray\`.
 
@@ -176,14 +186,14 @@ Usage before trying again. The app never automatically retries a redemption.
 
 ### Tray icon
 
-A colored square with a number — orange for Claude, blue for Codex. The number
+A colored square with a number — orange for Claude, blue for Codex, green for Gemini. The number
 follows your display setting (remaining by default).
 
 <p align="center">
   <img src="docs/images/tray-icon.png" alt="Tray icon showing remaining quota as a colored number" width="260">
 </p>
 
-With both tools enabled it alternates every 4 seconds. With one, it stays put.
+With multiple tools enabled it alternates every 4 seconds. With one, it stays put.
 
 Hover over the icon to see everything without opening the popup: for each tool
 its plan and service status, every limit with what is left (or used) and when it
