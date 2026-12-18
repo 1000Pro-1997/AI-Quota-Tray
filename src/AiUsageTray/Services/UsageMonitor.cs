@@ -66,7 +66,6 @@ public sealed class UsageMonitor : IDisposable
         EnsureLocalBaseline("Claude", _settings.ClaudeEnabled,
             WindowKind.Session, WindowKind.Weekly);
         EnsureLocalBaseline("Codex", _settings.CodexEnabled, WindowKind.Weekly);
-        EnsureLocalBaseline("Gemini", _settings.GeminiEnabled, WindowKind.Other);
 
         // 불러온 값을 곧바로 화면용으로도 쓴다. Claude는 조회에 네트워크 왕복이
         // 필요해 첫 결과까지 수 초가 걸리는데, 그동안 위젯바와 트레이가 비어 있으면

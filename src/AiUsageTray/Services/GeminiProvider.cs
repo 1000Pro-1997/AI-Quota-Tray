@@ -263,6 +263,13 @@ public sealed class GeminiProvider : IUsageProvider
 
         string plan = ExtractPlanName(root);
 
+        if (string.IsNullOrWhiteSpace(projectId))
+        {
+            string ineligible = ExtractIneligibleReason(root);
+            if (ineligible.Length > 0)
+                return new ProjectResult(null, plan, Error: ineligible);
+        }
+
         if (!string.IsNullOrWhiteSpace(projectId))
         {
             _cachedTokenKey = tokenKey;
@@ -271,6 +278,25 @@ public sealed class GeminiProvider : IUsageProvider
         }
 
         return new ProjectResult(projectId, plan);
+    }
+
+    private static string ExtractIneligibleReason(JsonElement root)
+    {
+        if (!root.TryGetProperty("ineligibleTiers", out var arr) || arr.ValueKind != JsonValueKind.Array)
+            return "";
+
+        foreach (var item in arr.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            string code = ReadString(item, "reasonCode");
+            string msg = ReadString(item, "reasonMessage");
+            if (code == "UNSUPPORTED_CLIENT")
+                return Strings.Get("error.geminiUnsupportedClient");
+            if (msg.Length > 0)
+                return msg;
+        }
+
+        return "";
     }
 
     private void InvalidateProjectCache()

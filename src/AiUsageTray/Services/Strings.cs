@@ -189,6 +189,7 @@ public static class Strings
             ["error.codexNoHistory"] = "No Codex history yet",
             ["error.codexNoUsage"] = "No usage found in session logs",
             ["error.geminiProjectMissing"] = "Gemini CLI project not initialized (run gemini once or set GOOGLE_CLOUD_PROJECT)",
+            ["error.geminiUnsupportedClient"] = "Gemini CLI personal tier is deprecated (set GOOGLE_CLOUD_PROJECT for GCP Standard/Enterprise)",
             ["error.geminiNoQuota"] = "No Gemini quota data returned",
 
             ["reset.title"] = "Usage limit resets",
@@ -432,6 +433,7 @@ public static class Strings
             ["error.codexNoHistory"] = "Codex 사용 기록이 없습니다",
             ["error.codexNoUsage"] = "세션 로그에서 사용량을 찾지 못했습니다",
             ["error.geminiProjectMissing"] = "Gemini CLI 프로젝트가 초기화되지 않았습니다 (gemini를 한 번 실행하거나 GOOGLE_CLOUD_PROJECT를 설정하세요)",
+            ["error.geminiUnsupportedClient"] = "개인용 Gemini CLI 경로가 종료되었습니다 (GCP Standard/Enterprise는 GOOGLE_CLOUD_PROJECT 설정 필요)",
             ["error.geminiNoQuota"] = "Gemini 할당량 데이터가 없습니다",
 
             ["reset.title"] = "사용 한도 초기화",
