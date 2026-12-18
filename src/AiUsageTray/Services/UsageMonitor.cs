@@ -41,6 +41,7 @@ public sealed class UsageMonitor : IDisposable
 
     private ClaudeProvider? _claude;
     private CodexProvider? _codex;
+    private GeminiProvider? _gemini;
 
     /// <summary>새 결과가 준비되면 발생. UI 스레드가 아닌 곳에서 호출될 수 있다.</summary>
     public event Action<IReadOnlyList<ProviderUsage>>? Updated;
@@ -306,12 +307,13 @@ public sealed class UsageMonitor : IDisposable
     {
         var shown = new List<ProviderUsage>();
 
-        foreach (string name in new[] { "Claude", "Codex" })
+        foreach (string name in new[] { "Claude", "Codex", "Gemini" })
         {
             bool enabled = name switch
             {
                 "Claude" => _settings.ClaudeEnabled,
                 "Codex" => _settings.CodexEnabled,
+                "Gemini" => _settings.GeminiEnabled,
                 _ => true,
             };
 
@@ -412,10 +414,12 @@ public sealed class UsageMonitor : IDisposable
     {
         _claude ??= new ClaudeProvider(_http, () => _settings.EffectiveClaudePath);
         _codex ??= new CodexProvider(_http, () => _settings.EffectiveCodexPath, () => _settings.CodexAutoRefreshLogin);
+        _gemini ??= new GeminiProvider(_http, () => _settings.EffectiveGeminiPath, () => _settings.GeminiAutoRefreshLogin);
 
         var list = new List<IUsageProvider>();
         if (_settings.ClaudeEnabled) list.Add(_claude);
         if (_settings.CodexEnabled) list.Add(_codex);
+        if (_settings.GeminiEnabled) list.Add(_gemini);
         return list;
     }
 
