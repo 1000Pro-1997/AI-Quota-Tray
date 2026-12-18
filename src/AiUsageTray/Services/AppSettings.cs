@@ -234,7 +234,7 @@ public sealed class AppSettings
     {
         ClaudeEnabled = File.Exists(EffectiveClaudePath);
         CodexEnabled = Directory.Exists(EffectiveCodexPath);
-        GeminiEnabled = File.Exists(EffectiveGeminiPath);
+        GeminiEnabled = GeminiProvider.IsCliAvailable() || File.Exists(EffectiveGeminiPath);
 
         // 아무것도 없으면 사용자가 나중에 켤 수 있도록 그대로 둔다.
         // 하나라도 켜졌으면 그 상태가 맞다.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -64,6 +65,9 @@ public sealed class GeminiProvider : IUsageProvider
 
     public string Name => "Gemini";
 
+    /// <summary>로컬에 agy CLI가 설치되어 있는지 확인한다.</summary>
+    public static bool IsCliAvailable() => FindAgyExecutable() is not null;
+
     /// <summary>지정된 경로에 유효한 형식의 Gemini OAuth 토큰이 들어 있는지 확인한다.</summary>
     public static bool HasToken(string path)
     {
@@ -92,6 +96,12 @@ public sealed class GeminiProvider : IUsageProvider
 
     public async Task<ProviderUsage> FetchAsync(CancellationToken ct)
     {
+        // 1순위: 공식 agy CLI의 `agy usage --json` (5시간 세션 + 주간 한도, 토큰 소모 없음).
+        var cliResult = await TryFetchFromAgyCliAsync(ct).ConfigureAwait(false);
+        if (cliResult is not null)
+            return cliResult;
+
+        // 2순위: GCP Standard/Enterprise용 ~/.gemini/oauth_creds.json 폴백.
         string path = _credentialsPath();
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             return ProviderUsage.SignedOut(Name);
@@ -123,6 +133,185 @@ public sealed class GeminiProvider : IUsageProvider
         }
 
         return await FetchWithTokenAsync(path, creds, token, allowRetryOn401: true, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// `agy usage --json`을 실행해 Gemini 모델군의 5시간 세션과 주간 한도를 읽는다.
+    /// agy가 설치되지 않았거나 조회할 수 없으면 null을 돌려 OAuth 경로로 폴백한다.
+    /// </summary>
+    private async Task<ProviderUsage?> TryFetchFromAgyCliAsync(CancellationToken ct)
+    {
+        string? agyPath = FindAgyExecutable();
+        if (agyPath is null) return null;
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = agyPath,
+                Arguments = "usage --json",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc is null) return null;
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(20));
+
+            Task<string> stdoutTask = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
+            Task<string> stderrTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
+
+            try
+            {
+                await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { }
+                if (ct.IsCancellationRequested) throw;
+                return null;
+            }
+
+            string stdout = await stdoutTask.ConfigureAwait(false);
+            _ = await stderrTask.ConfigureAwait(false);
+
+            if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
+                return null;
+
+            return ParseAgyUsageJson(stdout);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private ProviderUsage? ParseAgyUsageJson(string stdout)
+    {
+        int start = stdout.IndexOf('{');
+        int end = stdout.LastIndexOf('}');
+        if (start < 0 || end <= start) return null;
+
+        using var doc = JsonDocument.Parse(stdout[start..(end + 1)]);
+        var root = doc.RootElement;
+
+        if (!string.Equals(ReadString(root, "status"), "SUCCESS", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        if (!root.TryGetProperty("command", out var cmd) || cmd.ValueKind != JsonValueKind.Object ||
+            !cmd.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("groups", out var groups) || groups.ValueKind != JsonValueKind.Array)
+            return null;
+
+        JsonElement? targetGroup = null;
+        JsonElement? firstGroup = null;
+        foreach (var group in groups.EnumerateArray())
+        {
+            if (group.ValueKind != JsonValueKind.Object) continue;
+            firstGroup ??= group;
+            string groupName = ReadString(group, "name");
+            if (groupName.Contains("gemini", StringComparison.OrdinalIgnoreCase))
+            {
+                targetGroup = group;
+                break;
+            }
+        }
+
+        var chosen = targetGroup ?? firstGroup;
+        if (chosen is null ||
+            !chosen.Value.TryGetProperty("buckets", out var buckets) ||
+            buckets.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var windows = new List<UsageWindow>();
+        foreach (var bucket in buckets.EnumerateArray())
+        {
+            if (bucket.ValueKind != JsonValueKind.Object) continue;
+
+            if (!bucket.TryGetProperty("remaining_fraction", out var rfEl) ||
+                rfEl.ValueKind != JsonValueKind.Number ||
+                !rfEl.TryGetDouble(out double remainingFraction) ||
+                !double.IsFinite(remainingFraction))
+                continue;
+
+            remainingFraction = Math.Clamp(remainingFraction, 0.0, 1.0);
+            string windowType = ReadString(bucket, "window").ToLowerInvariant();
+            string bucketId = ReadString(bucket, "id").ToLowerInvariant();
+            string bucketName = ReadString(bucket, "name");
+
+            WindowKind kind = windowType == "5h" || bucketId.EndsWith("-5h", StringComparison.Ordinal)
+                ? WindowKind.Session
+                : windowType == "weekly" || bucketId.EndsWith("-weekly", StringComparison.Ordinal)
+                    ? WindowKind.Weekly
+                    : WindowKind.Other;
+
+            windows.Add(new UsageWindow
+            {
+                Kind = kind,
+                RawLabel = kind == WindowKind.Other ? bucketName : "",
+                Percent = Math.Clamp((1.0 - remainingFraction) * 100.0, 0.0, 100.0),
+                ResetsAt = ReadResetTime(bucket, "reset_time"),
+            });
+        }
+
+        if (windows.Count == 0) return null;
+
+        // 위젯바와 카드의 위/아래 순서(세션 -> 주간 -> 기타)를 일관되게 맞춘다.
+        var ordered = windows
+            .OrderBy(w => w.Kind switch
+            {
+                WindowKind.Session => 0,
+                WindowKind.Weekly => 1,
+                _ => 2,
+            })
+            .ToList();
+
+        return new ProviderUsage
+        {
+            Provider = Name,
+            PlanName = "",
+            Windows = ordered,
+            LastUpdated = DateTime.Now,
+        };
+    }
+
+    private static string? FindAgyExecutable()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (!string.IsNullOrEmpty(localAppData))
+        {
+            string standard = Path.Combine(localAppData, "agy", "bin", "agy.exe");
+            if (File.Exists(standard)) return standard;
+        }
+
+        string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (string entry in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string dir = entry.Trim().Trim('"');
+            if (dir.Length == 0) continue;
+
+            foreach (string name in new[] { "agy.exe", "agy.cmd" })
+            {
+                try
+                {
+                    string candidate = Path.Combine(dir, name);
+                    if (File.Exists(candidate)) return candidate;
+                }
+                catch { }
+            }
+        }
+
+        return null;
     }
 
     private async Task<ProviderUsage> FetchWithTokenAsync(

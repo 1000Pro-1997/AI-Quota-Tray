@@ -900,8 +900,9 @@ public partial class SettingsWindow : Window
         CodexStatus.Text = codexOk ? extra : Strings.Get("settings.codexMissing");
         CodexDot.Background = StatusDot(codexOk);
 
+        bool geminiCli = GeminiProvider.IsCliAvailable();
         bool geminiFile = File.Exists(GeminiPath.Text);
-        bool geminiOk = geminiFile && GeminiProvider.HasToken(GeminiPath.Text);
+        bool geminiOk = geminiCli || (geminiFile && GeminiProvider.HasToken(GeminiPath.Text));
         GeminiStatus.Text = Strings.Get(geminiOk ? "settings.geminiFound"
             : geminiFile ? "settings.geminiSignedOut"
             : "settings.geminiMissing");
