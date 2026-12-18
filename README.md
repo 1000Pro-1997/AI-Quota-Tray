@@ -10,7 +10,8 @@ This is not a token counter. It shows the **actual limits the servers report** a
 when they reset.
 
 <p align="center">
-  <img src="docs/images/popup.png" alt="Popup showing Claude, Codex, and Gemini quota" width="340">
+  <img src="docs/images/popup.png" alt="Popup showing Claude, Codex, and Gemini quota (English)" width="340">
+  <img src="docs/images/popup-ko.png" alt="Popup showing Claude, Codex, and Gemini quota (Korean)" width="340">
 </p>
 
 ## Download
